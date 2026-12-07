@@ -312,6 +312,15 @@ body.preview-only .editor { display: none; }
   border-radius: 20px;
 }
 
+/* Invoice */
+.d-cover-grid strong.d-ok { color: #8fd3a6; }
+.d-desc { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+.d-ref-line { font-size: 12.3px; }
+.d-pre { white-space: pre-line; }
+.d-page p { word-break: break-word; }
+.d-pagelist td:nth-child(2) { width: 30%; }
+.d-pagelist .d-idx { width: 28px; font-weight: 700; color: var(--accent); }
+
 .d-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 12px; }
 .d-cols h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 
@@ -350,6 +359,6 @@ body.preview-only .editor { display: none; }
   .preview-wrap { padding: 0; overflow: visible; }
   .doc { width: auto; margin: 0; box-shadow: none; }
   .d-sec h2, .d-lead { break-after: avoid; }
-  .d-table, .d-timeline, .d-cols > div, .d-sec-invest { break-inside: avoid; }
+  .d-table, .d-timeline, .d-chips, .d-terms, .d-cols > div, .d-sec-invest { break-inside: avoid; }
   .d-foot { break-inside: avoid; }
 }

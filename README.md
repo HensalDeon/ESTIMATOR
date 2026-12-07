@@ -1,6 +1,6 @@
-# Estimator: Quotation Builder
+# Estimator: Quotes & Invoices
 
-A lightweight, zero-install quotation builder for freelance web projects. Fill in a form on the left, see a polished, client-ready proposal update live on the right, and export it as a print-perfect A4 PDF.
+A lightweight, zero-install quotation and invoice builder for freelance web projects. Fill in a form on the left, see a polished, client-ready document update live on the right, and export it as a print-perfect A4 PDF.
 
 ![Estimator screenshot](docs/screenshot.png)
 
@@ -24,8 +24,17 @@ A lightweight, zero-install quotation builder for freelance web projects. Fill i
   - client requirements and exclusions
   - terms
   - signature block
-- **Multiple quotes.** Quotes save automatically in your browser. You can create, duplicate, switch between and delete them.
-- **Portable.** Export or import any quote as JSON for backup, version control or reuse on another machine.
+- **Invoices in the same design.** Bill a finished project with:
+  - pages delivered, listed with their URLs
+  - work delivered and technology used
+  - charges (qty × rate), with an optional discount and tax such as GST
+  - payments received and the balance due
+  - handover and access details, and notes
+  - bank or UPI payment details, shown only while a balance is still due
+
+  The status switches automatically between "Payment due", "Partially paid" and "Paid in full".
+- **Multiple documents.** Quotes and invoices save automatically in your browser. You can create, duplicate, switch between and delete them.
+- **Portable.** Export or import any quote or invoice as JSON for backup, version control or reuse on another machine.
 - **Brandable.** Set the accent colour, currency code and symbol, and your own details.
 - **No dependencies.** Plain HTML, CSS and JavaScript. There's no build step, framework or server.
 
@@ -42,11 +51,11 @@ That's it. There's nothing to install.
 
 ## Workflow
 
-1. Click **New** to start a quote from the default template.
-2. Fill in **Client** and **Quote details**, which include the quote number, date, validity and currency.
+1. Click **New quote** or **New invoice** to start from the default template.
+2. Fill in **Client** and **Quote details**, which include the quote number, date, validity and currency. For invoices, fill in **Billed to** and **Invoice details** instead.
 3. Adjust scope, deliverables, pricing and the timeline in the editor sections. List sections can be added, removed and reordered with the ↑ ↓ ✕ buttons.
 4. Click **Hide editor** to review the full proposal as the client will see it.
-5. Click **Print / Save PDF** and choose **Save as PDF**. The file name defaults to `Quotation <number> - <client>`.
+5. Click **Print / Save PDF** and choose **Save as PDF**. The file name defaults to `Quotation <number> - <client>` or `Invoice <number> - <client>`.
 
 ### Getting the best PDF
 
@@ -57,11 +66,11 @@ In the browser's print dialog:
 - **Margins:** Default
 - **Background graphics:** On, needed for the dark cover and accents
 
-Each printed page gets its own footer (your name, quote number and "Page X of Y"), which replaces the browser's default URL and date headers. Chrome and Edge give the most accurate results.
+Each printed page gets its own footer (your name, document number and "Page X of Y"), which replaces the browser's default URL and date headers. Chrome and Edge give the most accurate results.
 
 ## Customising the default template
 
-Every new quote starts from [`template.js`](template.js). Edit it once to set up your standard offer:
+Every new quote starts from `createDefaultQuote()` in [`template.js`](template.js), and every new invoice from `createDefaultInvoice()`. Edit them once to set up your standard offer. The quotation keys are:
 
 | Key | What it controls |
 | --- | --- |
@@ -80,11 +89,23 @@ Every new quote starts from [`template.js`](template.js). Edit it once to set up
 | `clientProvides`, `exclusions`, `terms` | Requirements, exclusions and terms, as plain string lists |
 | `acceptance` | Sign-off text above the signature lines |
 
-Changes to `template.js` apply to **new** quotes only. Quotes you've already saved keep their own content.
+Invoices reuse `from`, `client`, `meta`, `intro`, `highlights`, `pages`, `groups` and `tech`, and add these keys:
+
+| Key | What it controls |
+| --- | --- |
+| `lineItems` | Charges, each with a `title`, `desc`, `qty` and `rate` |
+| `totals` | Optional discount amount and tax label and rate |
+| `payments` | Payments received, with a date, method and amount |
+| `handover` | Handover and access items. Never put passwords here. |
+| `paymentInfo` | Bank or UPI details, shown only while a balance is due |
+| `notes`, `closing` | Notes list and closing message |
+
+Changes to `template.js` apply to **new** documents only. Documents you've already saved keep their own content.
 
 ## Data and privacy
 
-- Quotes are stored in your browser's `localStorage`. Nothing is sent to a server.
+- Quotes and invoices are stored in your browser's `localStorage`. Nothing is sent to a server.
+- Keep exported client JSON and PDF files in `clients/`. That folder is in `.gitignore`, so client details never reach the repository.
 - Browser storage is local to that browser and profile. Clearing site data removes your quotes, so use **Export JSON** to keep backups of important ones.
 - The only external request is for Google Fonts (Cormorant Garamond and Inter). Without an internet connection, the app falls back to system fonts.
 
@@ -95,15 +116,16 @@ Changes to `template.js` apply to **new** quotes only. Quotes you've already sav
 ├── index.html     # App shell: toolbar, editor panel, preview container
 ├── styles.css     # Editor UI, proposal design and print (A4) styles
 ├── app.js         # Editor schema, rendering, storage, import/export, print
-├── template.js    # Default quotation content for new quotes
+├── template.js    # Default content for new quotes and invoices
 └── docs/
     └── screenshot.png
 ```
 
 ### How it works
 
-- **`SCHEMA`** in `app.js` declares each editor section and its fields. There are four kinds: `object`, `list`, `text` and `lines`. To add a field to the editor, add an entry there. It's then rendered and bound automatically.
-- **`renderPreview()`** builds the proposal from the current quote state. Empty sections are skipped and section numbers adjust automatically.
+- **`DOC_TYPES`** in `app.js` links each document type to its editor schema, template and preview renderer. There are two schemas, `QUOTE_SCHEMA` and `INVOICE_SCHEMA`.
+- Each schema declares the editor sections and their fields. There are four kinds: `object`, `list`, `text` and `lines`. To add a field to the editor, add an entry there. It's then rendered and bound automatically.
+- **`renderPreview()`** builds the document from the current state using `renderQuotation()` or `renderInvoice()`. Empty sections are skipped and section numbers adjust automatically.
 - **State** is a single plain object per quote. It's saved to `localStorage` with a short debounce after each change.
 
 ## Browser support

@@ -256,3 +256,48 @@ window.createDefaultQuote = function () {
       'To proceed, please sign below or reply in writing to accept. Design work starts once the deposit is received.',
   };
 };
+
+// Default invoice template. Every new invoice starts from this.
+window.createDefaultInvoice = function () {
+  const base = window.createDefaultQuote();
+  const stamp = base.meta.date.replace(/-/g, '');
+
+  return {
+    type: 'invoice',
+    from: base.from,
+    client: { name: 'Client Name', company: 'Client Company', email: '', phone: '', address: '' },
+    meta: {
+      title: 'Website Design & Development',
+      subtitle: 'Invoice for the design, development and launch of your website',
+      number: `INV-${stamp}-01`,
+      date: base.meta.date,
+      dueDate: '',
+      period: '',
+      reference: '',
+      currency: '',
+      symbol: '₹',
+      accent: base.meta.accent,
+    },
+
+    intro: 'This invoice covers the work completed as agreed in the project scope.',
+    overviewNote: '',
+    highlights: [],
+
+    pages: [],
+    groups: [{ title: 'Website Design & Development', items: ['Custom responsive website', 'Deployment and handover'] }],
+    tech: [],
+
+    lineItems: [{ title: 'Website design & development', desc: 'Fixed project fee as per the agreed scope.', qty: 1, rate: 0 }],
+    totals: { discountLabel: 'Discount', discount: 0, taxLabel: 'GST', taxRate: 0 },
+    payments: [],
+
+    handover: [],
+    paymentInfo: 'Bank transfer / UPI\nAccount name: \nUPI ID: ',
+    notes: [
+      'The pages and features listed in this invoice make up the complete agreed project scope. Any new pages, sections or features beyond this list will be quoted separately.',
+      'Please use the invoice number as the payment reference.',
+      'Account passwords are shared separately for security and are never included in this document.',
+    ],
+    closing: 'Thank you for the opportunity to work on this project.',
+  };
+};

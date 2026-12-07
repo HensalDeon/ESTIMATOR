@@ -13,7 +13,7 @@
 
   // ---------- Editor schema ----------
   // kind: object (fixed fields) | list (repeatable rows) | text (single textarea) | lines (one item per line)
-  const SCHEMA = [
+  const QUOTE_SCHEMA = [
     { id: 'meta', title: 'Quote details', kind: 'object', fields: [
       { k: 'title', l: 'Title' },
       { k: 'subtitle', l: 'Subtitle' },
@@ -88,6 +88,75 @@
     { id: 'acceptance', title: 'Acceptance text', kind: 'text', rows: 3 },
   ];
 
+  const INVOICE_SCHEMA = [
+    { id: 'meta', title: 'Invoice details', kind: 'object', fields: [
+      { k: 'title', l: 'Title' },
+      { k: 'subtitle', l: 'Subtitle' },
+      { k: 'number', l: 'Invoice number', half: true },
+      { k: 'date', l: 'Invoice date', t: 'date', half: true },
+      { k: 'dueDate', l: 'Due date (if unpaid)', t: 'date', half: true },
+      { k: 'period', l: 'Project period', half: true },
+      { k: 'reference', l: 'Reference (quote / PO no.)', half: true },
+      { k: 'accent', l: 'Accent colour', t: 'color', half: true },
+      { k: 'currency', l: 'Currency code (optional)', half: true },
+      { k: 'symbol', l: 'Currency symbol', half: true },
+    ] },
+    { id: 'from', title: 'Your details', kind: 'object', fields: QUOTE_SCHEMA[1].fields },
+    { id: 'client', title: 'Billed to', kind: 'object', fields: [
+      { k: 'name', l: 'Contact name', half: true },
+      { k: 'company', l: 'Company', half: true },
+      { k: 'email', l: 'Email', half: true },
+      { k: 'phone', l: 'Phone', half: true },
+      { k: 'address', l: 'Address' },
+    ] },
+    { id: 'intro', title: 'Project summary', kind: 'text', rows: 7, hint: 'Blank line = new paragraph' },
+    { id: 'overviewNote', title: 'Summary callout', kind: 'text', rows: 2 },
+    { id: 'highlights', title: 'Highlight stats', kind: 'list', noun: 'stat', blank: { value: '', label: '' }, fields: QUOTE_SCHEMA[5].fields },
+    { id: 'pages', title: 'Pages delivered', kind: 'list', noun: 'page', blank: { name: '', path: '', desc: '' }, fields: [
+      { k: 'name', l: 'Page' },
+      { k: 'path', l: 'URL / path' },
+      { k: 'desc', l: 'Sections included', t: 'textarea', rows: 3 },
+    ] },
+    { id: 'groups', title: 'Work delivered', kind: 'list', noun: 'deliverable group', blank: { title: 'New group', items: [] }, fields: [
+      { k: 'title', l: 'Group title' },
+      { k: 'items', l: 'Deliverables (one per line)', t: 'lines', rows: 6 },
+    ] },
+    { id: 'tech', title: 'Technology stack', kind: 'lines', rows: 8 },
+    { id: 'lineItems', title: 'Charges', kind: 'list', noun: 'line item', blank: { title: '', desc: '', qty: 1, rate: 0 }, fields: [
+      { k: 'title', l: 'Item' },
+      { k: 'desc', l: 'Description', t: 'textarea', rows: 2 },
+      { k: 'qty', l: 'Qty', t: 'number', half: true },
+      { k: 'rate', l: 'Rate', t: 'number', half: true },
+    ] },
+    { id: 'totals', title: 'Discount & tax', kind: 'object', fields: [
+      { k: 'discountLabel', l: 'Discount label', half: true },
+      { k: 'discount', l: 'Discount amount', t: 'number', half: true },
+      { k: 'taxLabel', l: 'Tax label (e.g. GST)', half: true },
+      { k: 'taxRate', l: 'Tax rate %', t: 'number', half: true },
+    ] },
+    { id: 'payments', title: 'Payments received', kind: 'list', noun: 'payment', blank: { reference: '', date: '', method: '', amount: 0 }, fields: [
+      { k: 'reference', l: 'Description' },
+      { k: 'date', l: 'Date', t: 'date', half: true },
+      { k: 'amount', l: 'Amount', t: 'number', half: true },
+      { k: 'method', l: 'Method (UPI, bank…)' },
+    ] },
+    { id: 'handover', title: 'Handover & access', kind: 'list', noun: 'handover item', blank: { title: '', detail: '' }, fields: [
+      { k: 'title', l: 'Item' },
+      { k: 'detail', l: 'Details (never put passwords here)', t: 'textarea', rows: 3 },
+    ] },
+    { id: 'paymentInfo', title: 'Payment details (shown if unpaid)', kind: 'text', rows: 4 },
+    { id: 'notes', title: 'Notes', kind: 'lines', rows: 6 },
+    { id: 'closing', title: 'Closing message', kind: 'text', rows: 3 },
+  ];
+
+  // Each document type brings its own template, editor schema and preview.
+  const DOC_TYPES = {
+    quotation: { label: 'Quotation', schema: QUOTE_SCHEMA, create: () => window.createDefaultQuote(), render: renderQuotation, notes: quoteNotes },
+    invoice: { label: 'Invoice', schema: INVOICE_SCHEMA, create: () => window.createDefaultInvoice(), render: renderInvoice, notes: invoiceNotes },
+  };
+  const docType = (q) => DOC_TYPES[q.type] || DOC_TYPES.quotation;
+  const schema = () => docType(state).schema;
+
   let quotes = {};
   let state = null;
   const openSections = new Set(['meta', 'client']);
@@ -127,17 +196,18 @@
   }
 
   function useQuote(q) {
-    state = Object.assign(window.createDefaultQuote(), q);
+    state = Object.assign(docType(q).create(), q);
     quotes[state.id] = state;
     renderAll();
     persist();
   }
 
-  function newQuote() {
-    const q = window.createDefaultQuote();
+  function newDoc(type) {
+    const q = DOC_TYPES[type].create();
     q.id = uid();
     useQuote(q);
   }
+  const newQuote = () => newDoc('quotation');
 
   // ---------- Paths ----------
   function setPath(path, val) {
@@ -205,7 +275,7 @@
 
   function renderEditor() {
     const root = $('#editor');
-    root.innerHTML = SCHEMA.map(
+    root.innerHTML = schema().map(
       (sec) => `<details class="ed-sec" data-sec="${sec.id}"${openSections.has(sec.id) ? ' open' : ''}>
         <summary><span>${esc(sec.title)}</span><em class="ed-note" data-note="${sec.id}"></em></summary>
         <div class="ed-body">${sectionBody(sec)}</div>
@@ -221,6 +291,10 @@
       el.textContent = text;
       el.classList.toggle('warn', !!warn);
     };
+    docType(state).notes(set);
+  }
+
+  function quoteNotes(set) {
     const pct = sum(state.payment.map((p) => p.percent));
     set('payment', `${pct}%${pct !== 100 ? ' ≠ 100%' : ''}`, pct !== 100);
     set('groups', `Value ${money(sum(state.groups.map((g) => g.value)))}`);
@@ -228,9 +302,16 @@
     set('pages', `${state.pages.length} pages`);
   }
 
+  function invoiceNotes(set) {
+    const t = invoiceTotals(state);
+    set('lineItems', `Total ${money(t.total)}`);
+    set('pages', `${state.pages.length} pages`);
+    set('payments', t.balance > 0 ? `Due ${money(t.balance)}` : 'Paid in full', t.balance > 0);
+  }
+
   function listOp(op, key, i) {
     const list = (state[key] = state[key] || []);
-    const sec = SCHEMA.find((s) => s.id === key);
+    const sec = schema().find((s) => s.id === key);
     if (op === 'add') list.push(clone(sec.blank));
     else if (op === 'del') list.splice(i, 1);
     else if (op === 'up' && i > 0) [list[i - 1], list[i]] = [list[i], list[i - 1]];
@@ -250,7 +331,8 @@
   function money(n) {
     const m = state.meta;
     const v = Number(n) || 0;
-    const num = v.toLocaleString('en-CA', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+    const locale = m.currency === 'INR' || m.symbol === '₹' ? 'en-IN' : 'en-CA';
+    const num = v.toLocaleString(locale, { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
     return `${m.currency || ''} ${m.symbol || ''}${num}`.trim();
   }
 
@@ -288,7 +370,7 @@
       document.head.appendChild(el);
     }
     const css = (s) => `"${String(s ?? '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, ' ')}"`;
-    const left = [q.from.name, q.meta.number && `Quotation ${q.meta.number}`].filter(Boolean).join('  ·  ');
+    const left = [q.from.name, q.meta.number && `${docType(q).label} ${q.meta.number}`].filter(Boolean).join('  ·  ');
     const box = 'font-family: Inter, sans-serif; font-size: 8pt; color: #8a8378;';
     el.textContent = `@page {
       @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; }
@@ -300,21 +382,35 @@
 
   // ---------- Preview ----------
   function renderPreview() {
-    const q = state;
-    const m = q.meta;
-    document.documentElement.style.setProperty('--accent', m.accent || '#b08d57');
-    renderPageFooter(q);
+    document.documentElement.style.setProperty('--accent', state.meta.accent || '#b08d57');
+    renderPageFooter(state);
+    $('#doc').innerHTML = docType(state).render(state);
+  }
 
+  // Numbered section helper: empty bodies are skipped and numbering closes the gap.
+  function sectioner() {
+    let n = 0;
+    return (title, body, cls = '') =>
+      body ? `<section class="d-sec ${cls}"><h2><span class="d-num">${String(++n).padStart(2, '0')}</span>${esc(title)}</h2>${body}</section>` : '';
+  }
+
+  const coverLines = (...xs) => xs.filter(Boolean).map((x) => `<em>${esc(x)}</em>`).join('');
+
+  const highlightStrip = (q) =>
+    q.highlights.length ? `<div class="d-highlights">${q.highlights.map((h) => `<div class="d-hl"><strong>${esc(h.value)}</strong><span>${esc(h.label)}</span></div>`).join('')}</div>` : '';
+
+  const docFooter = (q) =>
+    `<footer class="d-foot"><strong>${esc(q.from.name)}</strong>${[q.from.email, q.from.phone, q.from.website].filter(Boolean).map((x) => ` · ${esc(x)}`).join('')}</footer>`;
+
+  function renderQuotation(q) {
+    const m = q.meta;
     const total = sum(q.groups.map((g) => g.value));
     const price = Number(q.pricing.packagePrice) || 0;
     const savings = Math.max(0, total - price);
     const showValues = m.showValues && total > price;
 
-    let n = 0;
-    const sec = (title, body, cls = '') =>
-      body ? `<section class="d-sec ${cls}"><h2><span class="d-num">${String(++n).padStart(2, '0')}</span>${esc(title)}</h2>${body}</section>` : '';
-
-    const lines = (...xs) => xs.filter(Boolean).map((x) => `<em>${esc(x)}</em>`).join('');
+    const sec = sectioner();
+    const lines = coverLines;
 
     const cover = `
       <header class="d-cover">
@@ -330,7 +426,7 @@
           <div><span>Issued</span><strong>${esc(fmtDate(m.date))}</strong><span>Valid until</span><strong>${esc(fmtDate(addDays(m.date, m.validDays)))}</strong></div>
         </div>
       </header>
-      ${q.highlights.length ? `<div class="d-highlights">${q.highlights.map((h) => `<div class="d-hl"><strong>${esc(h.value)}</strong><span>${esc(h.label)}</span></div>`).join('')}</div>` : ''}`;
+      ${highlightStrip(q)}`;
 
     const overview = paras(q.intro) + (q.overviewNote ? `<p class="d-callout">${esc(q.overviewNote)}</p>` : '');
 
@@ -424,11 +520,11 @@
 
     const accept = `${paras(q.acceptance)}
       <div class="d-sign">
-        <div><div class="d-sign-line"></div><span>Client signature & date</span><strong>${esc(q.client.name)}${q.client.company ? `, ${esc(q.client.company)}` : ''}</strong></div>
+        <div><div class="d-sign-line"></div><span>Client signature & date</span><strong>${esc([q.client.name, q.client.company].filter(Boolean).join(', '))}</strong></div>
         <div><div class="d-sign-line"></div><span>Authorised by</span><strong>${esc(q.from.name)}</strong></div>
       </div>`;
 
-    $('#doc').innerHTML = `
+    return `
       ${cover}
       <div class="d-body">
         ${sec('Project Overview', overview)}
@@ -444,12 +540,136 @@
         ${sec('Terms & Conditions', terms)}
         ${sec('Acceptance', accept)}
       </div>
-      <footer class="d-foot"><strong>${esc(q.from.name)}</strong>${[q.from.email, q.from.phone, q.from.website].filter(Boolean).map((x) => ` · ${esc(x)}`).join('')}</footer>`;
+      ${docFooter(q)}`;
+  }
+
+  function invoiceTotals(q) {
+    const subtotal = sum(q.lineItems.map((i) => (Number(i.qty) || 0) * (Number(i.rate) || 0)));
+    const discount = Number(q.totals.discount) || 0;
+    const tax = Math.round(((subtotal - discount) * (Number(q.totals.taxRate) || 0))) / 100;
+    const total = subtotal - discount + tax;
+    const paid = sum(q.payments.map((p) => p.amount));
+    return { subtotal, discount, tax, total, paid, balance: Math.round((total - paid) * 100) / 100 };
+  }
+
+  function renderInvoice(q) {
+    const m = q.meta;
+    const t = invoiceTotals(q);
+    const isPaid = t.total > 0 && t.balance <= 0;
+    const sec = sectioner();
+    const status = isPaid ? 'Paid in full' : t.paid > 0 ? 'Partially paid' : 'Payment due';
+
+    const cover = `
+      <header class="d-cover">
+        <div class="d-cover-top">
+          <div><div class="d-brand">${esc(q.from.name)}</div><div class="d-tag">${esc(q.from.tagline)}</div></div>
+          <div class="d-qmeta"><span>Invoice</span><strong>${esc(m.number)}</strong></div>
+        </div>
+        <h1>${esc(m.title)}</h1>
+        <p class="d-sub">${esc(m.subtitle)}</p>
+        <div class="d-cover-grid">
+          <div><span>Billed to</span><strong>${esc(q.client.company || q.client.name)}</strong>${coverLines(q.client.company && q.client.name, q.client.email, q.client.phone, q.client.address)}</div>
+          <div><span>From</span><strong>${esc(q.from.name)}</strong>${coverLines(q.from.email, q.from.phone, q.from.website)}</div>
+          <div><span>Invoice date</span><strong>${esc(fmtDate(m.date))}</strong>
+            ${m.period ? `<span>Project period</span><strong>${esc(m.period)}</strong>` : ''}
+            ${!isPaid && m.dueDate ? `<span>Due date</span><strong>${esc(fmtDate(m.dueDate))}</strong>` : ''}
+            <span>Status</span><strong class="${isPaid ? 'd-ok' : ''}">${esc(status)}</strong></div>
+        </div>
+      </header>
+      ${highlightStrip(q)}`;
+
+    const summary =
+      paras(q.intro) +
+      (m.reference ? `<p class="d-ref-line"><strong>Reference:</strong> ${esc(m.reference)}</p>` : '') +
+      (q.overviewNote ? `<p class="d-callout">${esc(q.overviewNote)}</p>` : '');
+
+    const pages = q.pages.length
+      ? `<table class="d-table d-pagelist">
+          <thead><tr><th>#</th><th>Page</th><th>Sections included</th></tr></thead>
+          <tbody>${q.pages
+            .map((p, i) => `<tr><td class="d-idx">${i + 1}</td><td><strong>${esc(p.name)}</strong>${p.path ? `<small class="d-desc">${esc(p.path)}</small>` : ''}</td><td>${esc(p.desc)}</td></tr>`)
+            .join('')}</tbody>
+        </table>`
+      : '';
+
+    const groups = q.groups.length
+      ? `<div class="d-groups">${q.groups
+          .map((g) => `<div class="d-group"><div class="d-group-head"><h3>${esc(g.title)}</h3><span class="d-inc">Delivered</span></div>${ul(g.items)}</div>`)
+          .join('')}</div>`
+      : '';
+
+    const tech = q.tech.length ? `<div class="d-chips">${q.tech.map((x) => `<span class="d-chip">${esc(x)}</span>`).join('')}</div>` : '';
+
+    const charges = q.lineItems.length
+      ? `<div class="d-invest">
+          <table class="d-table">
+            <thead><tr><th>Description</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead>
+            <tbody>${q.lineItems
+              .map((i) => `<tr><td><strong>${esc(i.title)}</strong>${i.desc ? `<small class="d-desc">${esc(i.desc)}</small>` : ''}</td>
+                <td class="r">${esc(i.qty)}</td><td class="r">${esc(money(i.rate))}</td><td class="r">${esc(money((Number(i.qty) || 0) * (Number(i.rate) || 0)))}</td></tr>`)
+              .join('')}</tbody>
+            <tfoot>
+              ${t.discount || t.tax ? `<tr><td colspan="3">Subtotal</td><td class="r">${esc(money(t.subtotal))}</td></tr>` : ''}
+              ${t.discount ? `<tr class="d-disc"><td colspan="3">${esc(q.totals.discountLabel || 'Discount')}</td><td class="r">− ${esc(money(t.discount))}</td></tr>` : ''}
+              ${t.tax ? `<tr><td colspan="3">${esc(q.totals.taxLabel || 'Tax')} (${esc(q.totals.taxRate)}%)</td><td class="r">${esc(money(t.tax))}</td></tr>` : ''}
+              <tr><td colspan="3">Total</td><td class="r">${esc(money(t.total))}</td></tr>
+              ${t.paid ? `<tr class="d-disc"><td colspan="3">Amount received</td><td class="r">− ${esc(money(t.paid))}</td></tr>` : ''}
+            </tfoot>
+          </table>
+          <div class="d-price-box">
+            <div class="d-price-label">${isPaid ? 'Amount paid' : 'Balance due'}</div>
+            <div class="d-price">${esc(money(isPaid ? t.paid : t.balance))}</div>
+            <div class="d-price-sub">${isPaid ? 'Balance due: ' + esc(money(0)) : m.dueDate ? 'Due by ' + esc(fmtDate(m.dueDate)) : 'Due on receipt'}</div>
+            <div class="d-save">${esc(status)}</div>
+          </div>
+        </div>`
+      : '';
+
+    const payments = q.payments.length
+      ? `<table class="d-table">
+          <thead><tr><th>Description</th><th>Date</th><th>Method</th><th class="r">Amount</th></tr></thead>
+          <tbody>${q.payments.map((p) => `<tr><td><strong>${esc(p.reference || 'Payment')}</strong></td><td>${esc(fmtDate(p.date) || '—')}</td><td>${esc(p.method || '—')}</td><td class="r">${esc(money(p.amount))}</td></tr>`).join('')}</tbody>
+          <tfoot>
+            <tr><td colspan="3">Total received</td><td class="r">${esc(money(t.paid))}</td></tr>
+            <tr><td colspan="3">Balance due</td><td class="r">${esc(money(Math.max(0, t.balance)))}</td></tr>
+          </tfoot>
+        </table>`
+      : '';
+
+    const handover = q.handover.length
+      ? `<div class="d-pages">${q.handover.map((h, i) => `<div class="d-page"><div class="d-page-n">${i + 1}</div><h3>${esc(h.title)}</h3><p>${esc(h.detail)}</p></div>`).join('')}</div>`
+      : '';
+
+    const payInfo = !isPaid && q.paymentInfo ? `<p class="d-callout d-pre">${esc(q.paymentInfo)}</p>` : '';
+
+    const notes = q.notes.length ? `<ol class="d-terms">${q.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : '';
+
+    const closing = `${paras(q.closing)}
+      <div class="d-sign">
+        <div></div>
+        <div><div class="d-sign-line"></div><span>Authorised by</span><strong>${esc(q.from.name)}</strong></div>
+      </div>`;
+
+    return `
+      ${cover}
+      <div class="d-body">
+        ${sec('Project Summary', summary)}
+        ${sec('Pages Delivered', pages)}
+        ${sec('Work Delivered', groups)}
+        ${sec('Technology Used', tech)}
+        ${sec('Charges', charges, 'd-sec-invest')}
+        ${sec('Payments Received', payments)}
+        ${sec('Payment Details', payInfo)}
+        ${sec('Handover & Access', handover)}
+        ${sec('Notes', notes)}
+        ${sec('Thank You', closing)}
+      </div>
+      ${docFooter(q)}`;
   }
 
   // ---------- Saved quotes ----------
   function quoteLabel(q) {
-    return `${q.meta.number || 'Untitled'} · ${q.client.company || q.client.name || 'No client'}`;
+    return `${docType(q).label} · ${q.meta.number || 'Untitled'} · ${q.client.company || q.client.name || 'No client'}`;
   }
 
   function renderQuoteList() {
@@ -475,7 +695,7 @@
       setPath(el.dataset.path, readVal(el));
       if (el.hasAttribute('data-first')) {
         const [key, i] = el.dataset.path.split('.');
-        const sec = SCHEMA.find((s) => s.id === key);
+        const sec = schema().find((s) => s.id === key);
         el.closest('.ed-item').querySelector('.ed-item-title').textContent = itemTitle(sec, state[key][i], Number(i));
       }
       changed();
@@ -502,6 +722,7 @@
 
     $('#quoteSelect').addEventListener('change', (e) => useQuote(quotes[e.target.value]));
     $('#btnNew').addEventListener('click', newQuote);
+    $('#btnNewInvoice').addEventListener('click', () => newDoc('invoice'));
 
     $('#btnDup').addEventListener('click', () => {
       const q = clone(state);
@@ -512,7 +733,7 @@
     });
 
     $('#btnDel').addEventListener('click', () => {
-      if (!confirm(`Delete quote "${quoteLabel(state)}"? This cannot be undone.`)) return;
+      if (!confirm(`Delete "${quoteLabel(state)}"? This cannot be undone.`)) return;
       delete quotes[state.id];
       const next = Object.values(quotes)[0];
       next ? useQuote(next) : newQuote();
@@ -539,7 +760,7 @@
       if (!file) return;
       try {
         const data = JSON.parse(await file.text());
-        if (!data || typeof data !== 'object' || !data.meta) throw new Error('Not a quote file');
+        if (!data || typeof data !== 'object' || !data.meta) throw new Error('Not a quote or invoice file');
         data.id = uid();
         useQuote(data);
         flash('Imported');
@@ -550,7 +771,7 @@
 
     $('#btnPrint').addEventListener('click', () => {
       const prev = document.title;
-      document.title = `Quotation ${state.meta.number} - ${state.client.company || state.client.name}`;
+      document.title = `${docType(state).label} ${state.meta.number} - ${state.client.company || state.client.name}`;
       window.print();
       document.title = prev;
     });
